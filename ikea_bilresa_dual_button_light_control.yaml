@@ -11,7 +11,7 @@ blueprint:
 
     * **Button 1 press repeated within 1.5 second:** Cycles through the configured lighting scenes in order, wrapping back to the first scene after the last one. The cycle ends when no further press follows within one second.
 
-    * **Button 2 press:** Turns off all lights in the area.
+    * **Button 2 press:** Turns off all lights in the area. If a "Turn Off Scene" is configured, activates that scene instead.
 
     * **Button 1 hold:** Brightens all lights in the area in steps of 10% until the button is released.
 
@@ -88,6 +88,17 @@ blueprint:
               filter:
                 domain: light
           default: []
+        turn_off_scene:
+          name: Turn Off Scene
+          description: >-
+            A scene that is activated when button 2 is pressed instead of turning off all lights in the area.
+
+            If omitted, the button will turn off all the lights in the area except the ones that are ignored.
+          selector:
+            entity:
+              filter:
+                domain: scene
+          default: ""
 trace:
   stored_traces: 20
 max_exceeded: silent
@@ -97,6 +108,7 @@ variables:
   button2_event: "{{ device_entities(button_device) | select('match', '^event\\.') | select('match', '.*button_2$') | first }}"
   area: '{{ area_id(button_device) }}'
   scenes: !input scenes
+  turn_off_scene: !input turn_off_scene
 triggers:
   - trigger: event.received
     target:
@@ -196,13 +208,24 @@ actions:
           - condition: template
             value_template: '{{ trigger.entity_id == button2_event }}'
         sequence:
-          - action: light.turn_off
-            metadata: {}
-            target:
-              area_id: '{{ area }}'
-              exclude:
-                entity_id: !input ignored_lights
-            data: {}
+          - if:
+              - condition: template
+                value_template: '{{ turn_off_scene | length > 0 }}'
+            then:
+              - action: scene.turn_on
+                metadata: {}
+                target:
+                  entity_id: '{{ turn_off_scene }}'
+                data:
+                  transition: 1
+            else:
+              - action: light.turn_off
+                metadata: {}
+                target:
+                  area_id: '{{ area }}'
+                  exclude:
+                    entity_id: !input ignored_lights
+                data: {}
       - conditions:
           - condition: trigger
             id:

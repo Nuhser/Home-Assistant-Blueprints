@@ -13,6 +13,8 @@ blueprint:
 
     * Specifying the time to wait after motion has cleared before turning off the lights.
 
+    * Using a specific lighting scene instead of turning off the lights when motion has cleared.
+
     * Using a different lighting scene between a specified start and end time (e.g. dimmed lighting during the night).
 
 
@@ -102,6 +104,17 @@ blueprint:
           default: '00:02:00'
           selector:
             time:
+        turn_off_scene:
+          name: Turn Off Scene
+          description: >-
+            A scene that is activated when the motion has cleared instead of turning off all lights in the area.
+
+            If omitted, all the lights in the area will be turned off.
+          default: ""
+          selector:
+            entity:
+              filter:
+                domain: scene
 mode: single
 max_exceeded: silent
 variables:
@@ -110,6 +123,7 @@ variables:
   scene: !input scene
   use_night_mode: !input use_night_mode
   night_mode_scene: !input night_mode_scene
+  turn_off_scene: !input turn_off_scene
 triggers:
   - trigger: motion.detected
     target:
@@ -163,8 +177,19 @@ actions:
                   area_id: '{{ area }}'
                 data: {}
     else:
-      - action: light.turn_off
-        metadata: {}
-        target:
-          area_id: '{{ area }}'
-        data: {}
+      - if:
+          - condition: template
+            value_template: '{{ turn_off_scene | length > 0 }}'
+        then:
+          - action: scene.turn_on
+            metadata: {}
+            target:
+              entity_id: '{{ turn_off_scene }}'
+            data:
+              transition: 1
+        else:
+          - action: light.turn_off
+            metadata: {}
+            target:
+              area_id: '{{ area }}'
+            data: {}
