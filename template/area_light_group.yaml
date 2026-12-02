@@ -1,0 +1,251 @@
+blueprint:
+  name: Area Lighting Group
+  description: |-
+    Creates a template light that automatically groups all lights of an area and controls them as one.
+
+    **Which lights are grouped**
+    - Entities of the `light` domain that belong to the selected area.
+    - Only entities that have the label with the ID `lights`; lights without this label are never included.
+    - Entities selected in *Ignore Entities* are removed from the group.
+    - The list is evaluated by the template, so changes to area assignments or labels are picked up automatically. (*The template needs to be reloaded via Tools to make changes take effect.*)
+    - If no light matches, the group is `unavailable`.
+
+    **State and icon**
+    - The group is `on` if at least one grouped light is on, otherwise `off`.
+    - The icon is *On Icon* while the group is on and *Off Icon* while it is off.
+
+    **Brightness**
+    - Shown brightness is the average of the brightness values of all lights that are on (lights without a brightness value are skipped); `0` if all lights are off.
+    - Setting the brightness turns on all grouped lights with that brightness (default 255).
+
+    **Color**
+    - Lights are split into color-capable lights (supporting `hs`, `xy`, `rgb`, `rgbw` or `rgbww`) and all other lights.
+    - The shown RGB color is taken from the first light that is on, is currently in a color mode and reports an `rgb_color`.
+    - Setting a color applies the RGB color (and brightness, if given) to the color-capable lights only. Lights without color support are just turned on (with the brightness, if given).
+
+    **Color temperature**
+    - The shown temperature is taken from the first light that is on and currently in `color_temp` mode (converted from Kelvin to mireds).
+    - Setting the temperature is sent to all grouped lights as `color_temp_kelvin` (with brightness, if given).
+
+    **Effects**
+    - The effect list contains only effects that are supported by every grouped light (intersection of all effect lists).
+    - The shown effect is the first active effect of a grouped light that is part of that list; otherwise none.
+    - Setting an effect is sent to all grouped lights (with brightness, if given).
+
+    **Turning on/off and transitions**
+    - Turning the group on or off forwards the command to all grouped lights.
+    - Transitions are supported and passed to the lights (default 0 seconds).
+  domain: template
+  author: Nuhser
+  input:
+    area:
+      name: Area
+      description: Area of the grouped lights.
+      selector:
+        area:
+          entity:
+            domain: light
+
+    label:
+      name: Label
+      description: 'The label by which the light entities are being selected (Default: lights).'
+      selector:
+        label:
+      default: lights
+
+    on_icon:
+      name: On Icon
+      description: The icon that will be used when the light group is on.
+      selector:
+        icon:
+      default: mdi:lightbulb-group
+
+    off_icon:
+      name: Off Icon
+      description: The icon that will be used when the light group is off.
+      selector:
+        icon:
+      default: mdi:lightbulb-group-off
+
+    ignore_entities:
+      name: Ignore Entities
+      description: Light entities that will be ignored by the automatic grouping.
+      selector:
+        entity:
+          filter:
+            domain: light
+          multiple: true
+      default: []
+
+variables:
+  # make inputs usable in templates
+  area: !input area
+  label: !input label
+  on_icon: !input on_icon
+  off_icon: !input off_icon
+  ignore_entities: !input ignore_entities
+
+  # find all lights in the selected area with the selected label
+  entities: >-
+    {{ area_entities(area)
+      | intersect(label_entities(label))
+      | difference(ignore_entities)
+      | select('match', '^light\\.')
+      | list }}
+
+  # list of possible color modes
+  color_mode_list: "{{ ['hs', 'xy', 'rgb', 'rgbw', 'rgbww'] }}"
+
+  # find list of all lights that support color
+  color_supporting_entities: >-
+    {% set ns = namespace(list=[]) %}
+    {% for e in entities %}
+      {% if state_attr(e, 'supported_color_modes')
+          | default([])
+          | select('in', color_mode_list)
+          | list
+          | length > 0 %}
+        {% set ns.list = ns.list + [e] %}
+      {% endif %}
+    {% endfor %}
+    {{ ns.list }}
+
+  # list of entities that don't support color
+  non_color_supporting_entities: "{{ entities | difference(color_supporting_entities) }}"
+
+  # calculate list of effects that are available for all lights in the group
+  effect_list: >-
+    {% set effect_lists = entities | map('state_attr', 'effect_list') | map('default', []) | reject('none') | list %}
+    {% if effect_lists | length < 1 %}
+      {{ [] }}
+    {% elif effect_lists | length < 2 %}
+      {{ effect_lists[0] }}
+    {% else %}
+      {% set ns = namespace(list=effect_lists[0]) %}
+      {% for l in effect_lists[1:] %}
+        {% set ns.list = intersect(ns.list, l) %}
+      {% endfor %}
+      {{ ns.list }}
+    {% endif %}
+
+light:
+  icon: >-
+    {% if entities | select('is_state', 'on') | list | length > 0 %}
+      {{ on_icon }}
+    {% elif (entities | reject('is_state', 'unavailable') | list | length) == 0 %}
+      mdi:lightbulb-alert
+    {% else %}
+      {{ off_icon }}
+    {% endif %}
+  availability: "{{ (entities | reject('is_state', 'unavailable') | list | length) > 0 }}"
+  state: "{{ entities | select('is_state', 'on') | list | length > 0 }}"
+  supports_transition: "{{ true }}"
+
+  attributes:
+    entity_id: "{{ entities }}" # renders all lights from this group underneath the group controls in the UI
+    ignored_entity_id: "{{ ignore_entities }}"
+
+  turn_on:
+    action: light.turn_on
+    target:
+      entity_id: "{{ entities }}"
+    data:
+      transition: "{{ transition | default(0) }}"
+
+  turn_off:
+    action: light.turn_off
+    target:
+      entity_id: "{{ entities }}"
+    data:
+      transition: "{{ transition | default(0) }}"
+
+  # brightness
+  level: >-
+    {% set lights = entities | select('is_state', 'on') | list %}
+    {% if lights and (lights | length > 0) %}
+      {{ (lights | map('state_attr', 'brightness') | reject('none') | list | average(0)) | round(0) }}
+    {% else %}
+      0
+    {% endif %}
+  set_level:
+    # is called when light.turn_on is called with only a brightness variable
+    action: light.turn_on
+    target:
+      entity_id: "{{ entities }}"
+    data:
+      transition: "{{ transition | default(0) }}"
+      brightness: "{{ brightness | default(255) }}"
+
+  # color
+  rgb: >-
+    {% set ns = namespace(c=[]) %}
+    {% for e in color_supporting_entities if is_state(e, 'on')
+      and state_attr(e, 'color_mode') in color_mode_list
+      and state_attr(e, 'rgb_color') %}
+      {% set ns.c = ns.c + [state_attr(e, 'rgb_color')] %}
+    {% endfor %}
+    {{ ns.c[0] if ns.c else none }}
+  set_rgb:
+    # set color for lights that support it
+    - action: light.turn_on
+      target:
+        entity_id: "{{ color_supporting_entities }}"
+      data: >-
+        {% set d = {'transition': transition | default(0), 'rgb_color': rgb} %}
+        {% if brightness is defined %}
+          {% set d = dict(d, brightness=brightness) %}
+        {% endif %}
+        {{ d }}
+    # turn on lights that don't support color
+    - action: light.turn_on
+      target:
+        entity_id: "{{ non_color_supporting_entities }}"
+      data: >-
+        {% set d = {'transition': transition | default(0)} %}
+        {% if brightness is defined %}
+          {% set d = dict(d, brightness=brightness) %}
+        {% endif %}
+        {{ d }}
+
+  # temperature
+  temperature: >-
+    {% set kelvins = entities
+      | select('is_state', 'on')
+      | select('is_state_attr', 'color_mode', 'color_temp')
+      | map('state_attr', 'color_temp_kelvin')
+      | reject('none')
+      | list %}
+    {{ (1000000 / kelvins[0]) | round(0) if kelvins else none }}
+  set_temperature:
+    action: light.turn_on
+    target:
+      entity_id: "{{ entities }}"
+    data: >-
+      {% set d = {'transition': transition | default(0)} %}
+      {% if brightness is defined %}
+        {% set d = dict(d, brightness=brightness) %}
+      {% endif %}
+      {% if color_temp_kelvin is defined %}
+        {% set d = dict(d, color_temp_kelvin=color_temp_kelvin) %}
+      {% endif %}
+      {{ d }}
+
+  # effect
+  effect_list: "{{ effect_list }}"
+  effect: >-
+    {{ entities
+      | map('state_attr', 'effect')
+      | reject('none')
+      | select('in', effect_list)
+      | list
+      | default(none, true) }}
+  set_effect:
+    action: light.turn_on
+    target:
+      entity_id: "{{ entities }}"
+    data: >-
+      {% set d = {'transition': transition | default(0), 'effect': effect} %}
+      {% if brightness is defined %}
+        {% set d = dict(d, brightness=brightness) %}
+      {% endif %}
+      {{ d }}

@@ -1,0 +1,106 @@
+blueprint:
+  name: Area Decoration Lighting Group
+  description: |-
+    Creates a template light that automatically groups all decoration lights of an area and switches them as one.
+
+    **Which entities are grouped**
+    - Entities of the `light` or `input_boolean` domain that belong to the selected area.
+    - Only entities that have the label with the ID `string_lights`; entities without this label are never included.
+    - Entities selected in *Ignore Entities* are removed from the group.
+    - The list is evaluated by the template, so changes to area assignments or labels are picked up automatically.
+    - If no entity matches, the group is `unavailable`.
+
+    **State and icon**
+    - The group is `on` if at least one grouped entity is on, otherwise `off`.
+    - The icon is *On Icon* while the group is on and *Off Icon* while it is off.
+
+    **Controls**
+    - Turning the group on or off forwards `homeassistant.turn_on` / `homeassistant.turn_off` to all grouped entities, so lights and input booleans can be mixed.
+    - The group has no brightness, color, temperature, effect or transition support; it is a plain on/off group.
+  domain: template
+  author: Nuhser
+  input:
+    area:
+      name: Area
+      description: Area of the grouped lights.
+      selector:
+        area:
+          entity:
+            domain:
+              - light
+              - input_boolean
+
+    label:
+      name: Label
+      description: 'The label by which the light entities are being selected (Default: string_lights).'
+      selector:
+        label:
+      default: string_lights
+
+    on_icon:
+      name: On Icon
+      description: The icon that will be used when the light group is on.
+      selector:
+        icon:
+      default: mdi:string-lights
+
+    off_icon:
+      name: Off Icon
+      description: The icon that will be used when the light group is off.
+      selector:
+        icon:
+      default: mdi:string-lights-off
+
+    ignore_entities:
+      name: Ignore Entities
+      description: Light entities that will be ignored by the automatic grouping.
+      selector:
+        entity:
+          filter:
+            domain:
+              - light
+              - input_boolean
+          multiple: true
+      default: []
+
+variables:
+  # make inputs usable in templates
+  area: !input area
+  label: !input label
+  on_icon: !input on_icon
+  off_icon: !input off_icon
+  ignore_entities: !input ignore_entities
+
+  # find all lights and input booleans in the selected area with the selected label
+  entities: >-
+    {{ area_entities(area)
+      | intersect(label_entities(label))
+      | difference(ignore_entities)
+      | select('match', '^(light|input_boolean)\\.')
+      | list }}
+
+light:
+  icon: >-
+    {% if entities | select('is_state', 'on') | list | length > 0 %}
+      {{ on_icon }}
+    {% elif (entities | reject('is_state', 'unavailable') | list | length) == 0 %}
+      mdi:lightbulb-alert
+    {% else %}
+      {{ off_icon }}
+    {% endif %}
+  availability: "{{ (entities | reject('is_state', 'unavailable') | list | length) > 0 }}"
+  state: "{{ entities | select('is_state', 'on') | list | length > 0 }}"
+
+  attributes:
+    entity_id: "{{ entities }}" # renders all lights from this group underneath the group controls in the UI
+    ignored_entity_id: "{{ ignore_entities }}"
+
+  turn_on:
+    action: homeassistant.turn_on
+    target:
+      entity_id: "{{ entities }}"
+
+  turn_off:
+    action: homeassistant.turn_off
+    target:
+      entity_id: "{{ entities }}"
