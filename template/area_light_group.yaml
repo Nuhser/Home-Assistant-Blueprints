@@ -244,12 +244,12 @@ light:
   # effect
   effect_list: "{{ effect_list }}"
   effect: >-
-    {{ entities
+    {% set effects = entities
       | map('state_attr', 'effect')
       | reject('none')
       | select('in', effect_list)
-      | list
-      | default(none, true) }}
+      | list %}
+    {{ (effects | first) if (effects and (effects | length) > 0) else none }}
   set_effect:
     action: light.turn_on
     target:
