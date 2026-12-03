@@ -131,6 +131,10 @@ variables:
       {{ ns.list }}
     {% endif %}
 
+  # calculate the min and max color temperature that should be selectable
+  min_kelvin: "{{ entities | map('state_attr', 'min_color_temp_kelvin') | reject('none') | max | default(2000) }}"
+  max_kelvin: "{{ entities | map('state_attr', 'max_color_temp_kelvin') | reject('none') | min | default(6535) }}"
+
 light:
   icon: >-
     {% if entities | select('is_state', 'on') | list | length > 0 %}
@@ -211,6 +215,8 @@ light:
         {{ d }}
 
   # temperature
+  min_kelvin: "{{ min_kelvin }}"
+  max_kelvin: "{{ max_kelvin }}"
   temperature_kelvin: >-
     {% set kelvins = entities
       | select('is_state', 'on')
@@ -218,7 +224,7 @@ light:
       | map('state_attr', 'color_temp_kelvin')
       | reject('none')
       | list %}
-    {{ kelvins[0] | round(0) if kelvins else none }}
+    {{ kelvins | average(2702) | round(0) if kelvins else none }}
   set_temperature:
     action: light.turn_on
     target:
