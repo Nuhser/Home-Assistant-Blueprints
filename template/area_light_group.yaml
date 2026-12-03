@@ -93,6 +93,7 @@ variables:
       | intersect(label_entities(label))
       | difference(ignore_entities)
       | select('match', '^light\\.')
+      | reject('is_hidden_entity')
       | list }}
 
   # list of possible color modes

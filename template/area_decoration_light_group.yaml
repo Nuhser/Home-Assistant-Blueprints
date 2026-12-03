@@ -77,6 +77,7 @@ variables:
       | intersect(label_entities(label))
       | difference(ignore_entities)
       | select('match', '^(light|input_boolean)\\.')
+      | reject('is_hidden_entity')
       | list }}
 
 light:
