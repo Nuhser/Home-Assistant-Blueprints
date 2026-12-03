@@ -7,6 +7,7 @@ blueprint:
     - Entities of the `light` domain that belong to the selected area.
     - Only entities that have the label with the ID `lights`; lights without this label are never included.
     - Entities selected in *Ignore Entities* are removed from the group.
+    - Hidden entities are never included.
     - The list is evaluated by the template, so changes to area assignments or labels are picked up automatically. (*The template needs to be reloaded via Tools to make changes take effect.*)
     - If no light matches, the group is `unavailable`.
 
@@ -24,7 +25,8 @@ blueprint:
     - Setting a color applies the RGB color (and brightness, if given) to the color-capable lights only. Lights without color support are just turned on (with the brightness, if given).
 
     **Color temperature**
-    - The shown temperature is taken from the first light that is on and currently in `color_temp` mode (converted from Kelvin to mireds).
+    - The shown temperature is the average (in Kelvin) of all lights that are on and currently in `color_temp` mode, limited to the selectable range; none if no light matches.
+    - The selectable range is the range supported by all grouped lights: the highest minimum and the lowest maximum Kelvin value of the lights (defaults: 2000 K and 6535 K).
     - Setting the temperature is sent to all grouped lights as `color_temp_kelvin` (with brightness, if given).
 
     **Effects**
