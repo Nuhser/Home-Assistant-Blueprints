@@ -170,7 +170,7 @@ light:
   level: >-
     {% set lights = entities | select('is_state', 'on') | list %}
     {% if lights and (lights | length > 0) %}
-      {{ (lights | map('state_attr', 'brightness') | reject('none') | list | average(0)) | round(0) }}
+      {{ (lights | map('state_attr', 'brightness') | reject('none') | list | average(0)) | round }}
     {% else %}
       0
     {% endif %}
@@ -224,7 +224,7 @@ light:
       | map('state_attr', 'color_temp_kelvin')
       | reject('none')
       | list %}
-    {{ kelvins | average(2702) | round(0) if kelvins else none }}
+    {{ kelvins | average(2702) | round | clamp(min_kelvin, max_kelvin) if kelvins else none }}
   set_temperature:
     action: light.turn_on
     target:
