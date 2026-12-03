@@ -37,6 +37,8 @@ blueprint:
     - Transitions are supported and passed to the lights (default 0 seconds).
   domain: template
   author: Nuhser
+  homeassistant:
+    min_version: 2026.12.0
   input:
     area:
       name: Area
@@ -208,14 +210,14 @@ light:
         {{ d }}
 
   # temperature
-  temperature: >-
+  temperature_kelvin: >-
     {% set kelvins = entities
       | select('is_state', 'on')
       | select('is_state_attr', 'color_mode', 'color_temp')
       | map('state_attr', 'color_temp_kelvin')
       | reject('none')
       | list %}
-    {{ (1000000 / kelvins[0]) | round(0) if kelvins else none }}
+    {{ kelvins[0] | round(0) if kelvins else none }}
   set_temperature:
     action: light.turn_on
     target:
