@@ -224,7 +224,7 @@ light:
       | map('state_attr', 'color_temp_kelvin')
       | reject('none')
       | list %}
-    {{ kelvins | average(2702) | round | clamp(min_kelvin, max_kelvin) if kelvins else none }}
+    {{ kelvins | average(2702) | clamp(min_kelvin, max_kelvin) | round if kelvins else none }}
   set_temperature:
     action: light.turn_on
     target:
