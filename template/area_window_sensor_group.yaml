@@ -1,0 +1,114 @@
+blueprint:
+  name: Area Window Sensor Group
+  description: |-
+    Creates a template binary sensor that automatically groups all window sensors of an area and reports them as one.
+
+    **Which sensors are grouped**
+    - Entities of the `binary_sensor` domain with the device class `window` that belong to the selected area.
+    - Only entities that have the label with the ID `window_sensors` (or the one selected in *Label*); sensors without this label are never included.
+    - Entities selected in *Ignored Entities* are removed from the group.
+    - Hidden entities are never included.
+    - The list is evaluated by the template, so changes to area assignments or labels are picked up automatically. (*Reload template entities via Developer Tools → YAML for changes to take effect.*)
+    - If no sensor is available, the group is `unavailable`.
+
+    **State and icon**
+    - By default, the group is `on` (open) if at least one grouped window sensor is on, otherwise `off` (closed).
+    - If *All Windows Must Be Open* is enabled, the group is `on` only if all available grouped window sensors are on. Unavailable sensors are not taken into account.
+    - The icon is *On Icon* while the group is `on` and *Off Icon* while it is `off`. If all sensors are unavailable, a warning icon is shown.
+
+    **Attributes**
+    - `entity_id` lists all grouped sensors, so they are shown below the group in the UI.
+    - `ignored_entity_id` lists all ignored sensors.
+  domain: template
+  author: Nuhser
+  input:
+    area:
+      name: Area
+      description: Area of the grouped window sensors
+      selector:
+        area:
+          entity:
+            domain: binary_sensor
+            device_class: window
+
+    label:
+      name: Label
+      description: 'The label by which the window sensors are being selected (Default: window_sensors).'
+      selector:
+        label:
+      default: window_sensors
+
+    ignore_entities:
+      name: Ignored Entities
+      description: Window sensors that will be ignored by the automatic grouping
+      selector:
+        entity:
+          filter:
+            domain: binary_sensor
+            device_class: window
+          multiple: true
+      default: []
+
+    require_all_open:
+      name: All Windows Must Be Open
+      description: If enabled, the group is only on when all (available) window sensors are on. If disabled, one open window is enough.
+      selector:
+        boolean:
+      default: false
+
+    on_icon:
+      name: On Icon
+      description: The icon that will be used when the group is on (by default: at least one window is open).
+      selector:
+        icon:
+      default: mdi:window-open-variant
+
+    off_icon:
+      name: Off Icon
+      description: The icon that will be used when all windows are closed.
+      selector:
+        icon:
+      default: mdi:window-closed-variant
+
+variables:
+  # make inputs usable in templates
+  area: !input area
+  label: !input label
+  ignore_entities: !input ignore_entities
+  require_all_open: !input require_all_open
+  on_icon: !input on_icon
+  off_icon: !input off_icon
+
+  # find all window sensors in the selected area with the selected label
+  entities: >-
+    {{ area_entities(area)
+      | intersect(label_entities(label))
+      | difference(ignore_entities)
+      | select('match', '^binary_sensor\\.')
+      | reject('is_hidden_entity')
+      | expand
+      | selectattr("attributes.device_class", "eq", "window")
+      | map(attribute="entity_id")
+      | list }}
+
+binary_sensor:
+  icon: >-
+    {% set available = entities | reject('is_state', 'unavailable') | list %}
+    {% set open = available | select('is_state', 'on') | list %}
+    {% if available | length == 0 %}
+      mdi:alert-box-outline
+    {% elif (open | length == available | length) if require_all_open else (open | length > 0) %}
+      {{ on_icon }}
+    {% else %}
+      {{ off_icon }}
+    {% endif %}
+  availability: "{{ (entities | reject('is_state', 'unavailable') | list | length) > 0 }}"
+  state: >-
+    {% set available = entities | reject('is_state', 'unavailable') | list %}
+    {% set open = available | select('is_state', 'on') | list %}
+    {{ (available | length > 0 and open | length == available | length) if require_all_open else (open | length > 0) }}
+  device_class: window
+
+  attributes:
+    entity_id: "{{ entities }}" # renders all binary sensors from this group underneath the group controls in the UI
+    ignored_entity_id: "{{ ignore_entities }}"

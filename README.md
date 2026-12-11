@@ -56,6 +56,12 @@ Creates a template light that automatically groups all decoration lights of an a
 
 [![Open your Home Assistant instance and show the blueprint import dialog with a specific blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FNuhser%2FHome-Assistant-Blueprints%2Fblob%2Fmaster%2Ftemplate%2Farea_decoration_light_group.yaml)
 
+### Area Window Sensor Group
+
+Creates a template binary sensor that automatically groups all window sensors of an area (filtered by a label, `window_sensors` by default) and reports them as one. The group is `on` if at least one window is open and `unavailable` if no sensor is available. Sensors can be excluded from the group (see blueprint description).
+
+[![Open your Home Assistant instance and show the blueprint import dialog with a specific blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FNuhser%2FHome-Assistant-Blueprints%2Fblob%2Fmaster%2Ftemplate%2Farea_window_sensor_group.yaml)
+
 ## Manual Installation
 
 If you prefer not to use the import button above, you can add any blueprint manually:
