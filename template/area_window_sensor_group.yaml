@@ -58,7 +58,7 @@ blueprint:
 
     on_icon:
       name: On Icon
-      description: The icon that will be used when the group is on (by default: at least one window is open).
+      description: "The icon that will be used when the group is on (by default: at least one window is open)."
       selector:
         icon:
       default: mdi:window-open-variant
