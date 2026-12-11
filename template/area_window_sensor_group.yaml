@@ -97,7 +97,7 @@ binary_sensor:
     {% set open = available | select('is_state', 'on') | list %}
     {% if available | length == 0 %}
       mdi:alert-box-outline
-    {% elif iif(require_all_open, (open | length == available | length,) (open | length > 0)) %}
+    {% elif iif(require_all_open, (open | length == available | length), (open | length > 0)) %}
       {{ on_icon }}
     {% else %}
       {{ off_icon }}
